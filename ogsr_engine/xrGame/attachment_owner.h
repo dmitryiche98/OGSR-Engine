@@ -40,6 +40,12 @@ public:
     CAttachableItem* attachedItem(CLASS_ID clsid) const;
     CAttachableItem* attachedItem(u16 id) const;
     CAttachableItem* attachedItem(const shared_str& section) const;
+
+    // "Загублений в Зоні": чи можна чіпляти предмет такої секції. Будь-який ліхтар (CTorch) пускається,
+    // якщо в attachable_items є хоч один ліхтар (інакше torch_army тощо в слоті не оновлюються і світло висить).
+    bool attach_section_allowed(const CInventoryItem* inventory_item) const;
+    // чи вже приєднано предмет того ж типу (для ліхтарів - будь-який ліхтар)
+    bool attached_same_kind(const CInventoryItem* inventory_item) const;
 };
 
 #include "attachment_owner_inline.h"

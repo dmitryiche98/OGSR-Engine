@@ -11,6 +11,7 @@
 #include "attachable_item.h"
 #include "../Include/xrRender/Kinematics.h"
 #include "inventory_item.h"
+#include "Torch.h"
 #include "physicsshellholder.h"
 
 CAttachmentOwner::~CAttachmentOwner() {}
@@ -139,14 +140,43 @@ bool CAttachmentOwner::can_attach(const CInventoryItem* inventory_item) const
         return (false);
 
     //можно ли присоединять объекты такого типа
-    if (m_attach_item_sections.end() == std::find(m_attach_item_sections.begin(), m_attach_item_sections.end(), inventory_item->object().cNameSect()))
+    if (!attach_section_allowed(inventory_item))
         return false;
 
     //если уже есть присоединненый объет такого типа
-    if (attached(inventory_item->object().cNameSect()))
+    if (attached_same_kind(inventory_item))
         return false;
 
     return true;
+}
+
+bool CAttachmentOwner::attach_section_allowed(const CInventoryItem* inventory_item) const
+{
+    const shared_str& sect = inventory_item->object().cNameSect();
+    if (m_attach_item_sections.end() != std::find(m_attach_item_sections.begin(), m_attach_item_sections.end(), sect))
+        return true;
+
+    if (!smart_cast<const CTorch*>(inventory_item))
+        return false;
+
+    const CLASS_ID torch_clsid = inventory_item->object().CLS_ID;
+    for (const auto& s : m_attach_item_sections)
+        if (pSettings->section_exist(s) && pSettings->line_exist(s, "class") && pSettings->r_clsid(s, "class") == torch_clsid)
+            return true;
+
+    return false;
+}
+
+bool CAttachmentOwner::attached_same_kind(const CInventoryItem* inventory_item) const
+{
+    if (!smart_cast<const CTorch*>(inventory_item))
+        return attached(inventory_item->object().cNameSect());
+
+    for (const auto* it : m_attached_objects)
+        if (smart_cast<const CTorch*>(it) && it != smart_cast<const CAttachableItem*>(inventory_item))
+            return true;
+
+    return false;
 }
 
 void CAttachmentOwner::reattach_items()

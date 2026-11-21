@@ -374,13 +374,9 @@ bool CActor::use_Holder(CHolderCustom* holder)
         if (b)
         { // used succesfully
             // switch off torch...
-            CAttachableItem* I = CAttachmentOwner::attachedItem(CLSID_DEVICE_TORCH);
-            if (I)
-            {
-                CTorch* torch = smart_cast<CTorch*>(I);
-                if (torch)
-                    torch->Switch(false);
-            }
+            // "Загублений в Зоні": CLS_ID ліхтаря з конфігу (TORCH_S) не CLSID_DEVICE_TORCH - беремо ліхтар зі слота
+            if (auto torch = smart_cast<CTorch*>(inventory().ItemFromSlot(TORCH_SLOT)))
+                torch->Switch(false);
         }
 
         if (inventory().ActiveItem())

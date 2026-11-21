@@ -33,6 +33,7 @@ void CTorch::SetColor(const Fcolor& color, int target)
         light_render->set_color(m_color);
         break;
     case 1:
+        m_omni_color = color;
         if (light_omni)
             light_omni->set_color(color);
         break;
@@ -70,6 +71,7 @@ void CTorch::SetRange(float range, int target)
     switch (target)
     {
     case 0: {
+        m_range = range; // номінальна дальність; батарея зменшує її в ApplyLight
         light_render->set_range(range);
         calc_m_delta_h(range);
         break;
@@ -130,6 +132,9 @@ void CTorch::script_register(lua_State* L)
                   .def("set_range", &CTorch::SetRange)
                   .def("set_texture", &CTorch::SetTexture)
                   .def("set_virtual_size", &CTorch::SetVirtualSize)
+                  // "Загублений в Зоні": батарея (заряд = condition предмета)
+                  .def("get_drain_time", &CTorch::get_drain_time)
+                  .def("get_range", &CTorch::get_range)
                   // работа с ПНВ
                   .def_readonly("nvd_on", &CTorch::m_bNightVisionOn)
                   .def("enable_nvd", (void(CTorch::*)(bool))(&CTorch::SwitchNightVision))

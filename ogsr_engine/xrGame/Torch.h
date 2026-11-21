@@ -36,6 +36,36 @@ protected:
 private:
     bool useVolumetric{}, useVolumetricForActor{};
 
+    // "Загублений в Зоні": параметри світла з секції предмета (torch_*), поверх [torch_definition] моделі.
+    // Так кожен вид ліхтаря має своє світло, хоч модель у всіх одна.
+    struct SLightOverride
+    {
+        bool has_range{}, has_angle{}, has_color{}, has_omni_color{}, has_omni_range{}, has_glow_radius{}, has_volumetric{};
+        float range{}, angle{}, omni_range{}, glow_radius{};
+        Fcolor color{}, omni_color{};
+        shared_str spot_texture, glow_texture, color_animator;
+        bool volumetric{};
+        float volumetric_intensity{-1.f};
+    } m_ovr;
+
+    float m_range{};       // номінальна дальність (без урахування батареї)
+    Fcolor m_omni_color{}; // базовий колір розсіяного світла
+
+    // Батарея. Заряд = condition предмета. Розряджається лише в гравця, коли ліхтар увімкнено.
+    float m_drain_time{};     // секунд реального часу на повний заряд; 0 - без батареї
+    float m_full_power_until{0.5f}; // вище цього заряду світить на повну
+    float m_min_power{0.25f};       // яскравість на нулі (частка)
+    float m_min_range_k{0.6f};      // дальність на нулі (частка)
+    Fvector m_low_tint{1.f, 0.58f, 0.18f}; // множник кольору на слабкій батареї (теплішає)
+    float m_flicker_below{0.15f};   // нижче - мерехтіння
+    float m_flicker_chance_min{0.03f}, m_flicker_chance_max{0.35f}; // шанс провалу за 0.1 с
+    float m_flicker_until{}, m_flicker_power{1.f}, m_next_flicker{};
+
+    bool battery_enabled() const;
+    bool actor_owned() const;
+    float flicker_factor(float charge);
+    void ApplyLight(); // колір/дальність з урахуванням заряду, аніматора й мерехтіння
+
 public:
     CTorch(void);
     virtual ~CTorch(void);
@@ -47,6 +77,8 @@ public:
 
     virtual void OnH_A_Chield();
     virtual void OnH_B_Independent(bool just_before_destroy);
+    virtual void OnMoveToRuck(EItemPlace prevPlace) override;
+    virtual void OnMoveToBelt() override;
 
     virtual void UpdateCL();
 
@@ -57,6 +89,8 @@ public:
     virtual bool can_be_attached() const;
     void calc_m_delta_h(float);
     float get_range() const;
+    float get_charge() const { return GetCondition(); }
+    float get_drain_time() const { return m_drain_time; }
 
 public:
     void SwitchNightVision();

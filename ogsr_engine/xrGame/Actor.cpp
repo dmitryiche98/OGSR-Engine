@@ -1807,12 +1807,12 @@ bool CActor::can_attach(const CInventoryItem* inventory_item) const
     if (!item || /*!item->enabled() ||*/ !item->can_be_attached())
         return (false);
 
-    //можно ли присоединять объекты такого типа
-    if (m_attach_item_sections.end() == std::find(m_attach_item_sections.begin(), m_attach_item_sections.end(), inventory_item->object().cNameSect()))
+    //можно ли присоединять объекты такого типа (будь-який ліхтар - див. attach_section_allowed)
+    if (!attach_section_allowed(inventory_item))
         return false;
 
     //если уже есть присоединненый объет такого типа
-    if (attached(inventory_item->object().cNameSect()))
+    if (attached_same_kind(inventory_item))
         return false;
 
     return true;
