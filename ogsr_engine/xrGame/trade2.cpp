@@ -195,7 +195,26 @@ u32 CTrade::GetItemPrice(PIItem pItem, bool b_buying)
         clamp(deficit_factor, READ_IF_EXISTS(pSettings, r_float, "trade", "min_deficit_factor", 1), READ_IF_EXISTS(pSettings, r_float, "trade", "max_deficit_factor", 1));
     }
 
-    const float original_result = base_cost * condition_factor * action_factor;
+    // "Загублений в Зоні": невеликий вплив репутації гравця на ціни (ставлення гравця -> торговця репутації не має).
+    // [trade] reputation_price_max - найбільша знижка/надбавка (частка), reputation_price_scale - репутація, на якій вона досягається.
+    float reputation_factor = 1.f;
+    if (is_actor)
+    {
+        static const float rep_max = READ_IF_EXISTS(pSettings, r_float, "trade", "reputation_price_max", 0.f);
+        static const float rep_scale = READ_IF_EXISTS(pSettings, r_float, "trade", "reputation_price_scale", 1000.f);
+        if (rep_max > 0.f && rep_scale > 0.f)
+        {
+            const bool this_is_actor = pThis.type == TT_ACTOR;
+            const CInventoryOwner* actor_owner = this_is_actor ? pThis.inv_owner : pPartner.inv_owner;
+            float k = float(actor_owner->Reputation()) / rep_scale;
+            clamp(k, -1.f, 1.f);
+            // buying = купує pThis; гравець платить, коли купує він сам
+            const bool actor_pays = this_is_actor ? buying : !buying;
+            reputation_factor = actor_pays ? 1.f - k * rep_max : 1.f + k * rep_max;
+        }
+    }
+
+    const float original_result = base_cost * condition_factor * action_factor * reputation_factor;
 
     // total price calculation
     float result = original_result * deficit_factor;

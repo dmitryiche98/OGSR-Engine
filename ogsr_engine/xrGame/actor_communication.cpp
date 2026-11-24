@@ -28,6 +28,7 @@
 #include "GameTaskManager.h"
 #include "GameTaskdefs.h"
 #include "infoportion.h"
+#include "ai/monsters/BaseMonster/base_monster.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "ai/trader/ai_trader.h"
 #include "CustomDetector.h"
@@ -226,9 +227,25 @@ void CActor::UpdateAvailableDialogs(CPhraseDialogManager* partner)
     CPhraseDialogManager::UpdateAvailableDialogs(partner);
 }
 
+bool CActor::CanTalkTo(CInventoryOwner* person)
+{
+    if (!person || !person->IsTalkEnabled())
+        return false;
+    // мутанти - теж CInventoryOwner і розмову мають дозволеною за замовчуванням
+    if (smart_cast<CBaseMonster*>(person))
+        return false;
+    const CInventoryOwner* from = person;
+    const CInventoryOwner* to = this;
+    return RELATION_REGISTRY().GetRelationType(from, to) != ALife::eRelationTypeEnemy;
+}
+
 void CActor::TryToTalk()
 {
     VERIFY(m_pPersonWeLookingAt);
+
+    // скрипти (run_talk_dialog) і далі можуть почати розмову з ким завгодно
+    if (!CanTalkTo(m_pPersonWeLookingAt))
+        return;
 
     if (!IsTalking())
     {

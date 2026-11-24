@@ -187,6 +187,8 @@ public:
     virtual void ReceivePhrase(DIALOG_SHARED_PTR& phrase_dialog);
     virtual void UpdateAvailableDialogs(CPhraseDialogManager* partner);
     virtual void TryToTalk();
+    // "Загублений в Зоні": чи можна заговорити з тим, на кого дивимось (не мутант, не ворог, розмову дозволено)
+    bool CanTalkTo(CInventoryOwner* person);
     bool OnDialogSoundHandlerStart(CInventoryOwner* inv_owner, LPCSTR phrase);
     bool OnDialogSoundHandlerStop(CInventoryOwner* inv_owner);
 

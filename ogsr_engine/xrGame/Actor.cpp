@@ -1160,7 +1160,8 @@ void CActor::shedule_Update(u32 DT)
         {
             if (m_pPersonWeLookingAt && pEntityAlive->g_Alive())
             {
-                m_sDefaultObjAction = m_sCharacterUseAction;
+                // "Загублений в Зоні": мутанти й вороги підказки "Говорити" не мають
+                m_sDefaultObjAction = CanTalkTo(m_pPersonWeLookingAt) ? m_sCharacterUseAction : nullptr;
             }
             else if (!pEntityAlive->g_Alive())
             {

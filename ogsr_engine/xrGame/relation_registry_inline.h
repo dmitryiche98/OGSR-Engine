@@ -63,7 +63,9 @@ CHARACTER_GOODWILL RELATION_REGISTRY::GetAttitude(T from, T to) const
     CHARACTER_GOODWILL presonal_goodwill = GetGoodwill(from->object_id(), to->object_id());
     VERIFY(presonal_goodwill != NO_GOODWILL);
     //влияние репутации персонажей
-    CHARACTER_GOODWILL reputation_goodwill = GetReputationRelation(from->Reputation(), to->Reputation());
+    // "Загублений в Зоні": репутація - показник адекватності гравця, тож враховується лише у ставленні до гравця
+    // (id 0). Між НПС не діє, інакше таблиця [reputation_relations] сварила б НПС одного угруповання.
+    CHARACTER_GOODWILL reputation_goodwill = to->object_id() == 0 ? GetReputationRelation(from->Reputation(), to->Reputation()) : 0;
     //влияние рангов персонажей
     CHARACTER_GOODWILL rank_goodwill = GetRankRelation(from->Rank(), to->Rank());
 
