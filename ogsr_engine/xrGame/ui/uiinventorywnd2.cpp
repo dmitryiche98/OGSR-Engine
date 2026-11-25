@@ -549,4 +549,4 @@ void CUIInventoryWnd::ClearAllLists()
     }
 }
 
-void CUIInventoryWnd::UpdateWeight() { InventoryUtilities::UpdateWeight(UIBagWnd, true); }
+void CUIInventoryWnd::UpdateWeight() { InventoryUtilities::UpdateWeight(m_bWeightSeparate ? UIWeightWnd : UIBagWnd, true); }

@@ -76,6 +76,13 @@ void CUIInventoryWnd::Init()
     AttachChild(&UIMoneyWnd);
     xml_init.InitStatic(uiXml, "money_static", 0, &UIMoneyWnd);
 
+    m_bWeightSeparate = !!uiXml.NavigateToNode("weight_static", 0);
+    if (m_bWeightSeparate)
+    {
+        AttachChild(&UIWeightWnd);
+        xml_init.InitStatic(uiXml, "weight_static", 0, &UIWeightWnd);
+    }
+
     AttachChild(&UIDescrWnd);
     xml_init.InitStatic(uiXml, "descr_static", 0, &UIDescrWnd);
 

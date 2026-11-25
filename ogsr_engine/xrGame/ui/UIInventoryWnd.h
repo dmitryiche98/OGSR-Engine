@@ -81,6 +81,9 @@ protected:
 
     CUIStatic UIBagWnd;
     CUIStatic UIMoneyWnd;
+    // "Загублений в Зоні": окреме поле ваги (вузол weight_static); без нього вага - текст bag_static, як раніше
+    CUIStatic UIWeightWnd;
+    bool m_bWeightSeparate{};
     CUIStatic UIDescrWnd;
     CUIFrameWindow UIPersonalWnd;
 
