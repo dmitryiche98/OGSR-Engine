@@ -45,7 +45,7 @@
 #include "../anti_aim_ability.h"
 #include "../../../game_object_space.h"
 
-CBaseMonster::CBaseMonster() : m_psy_aura(this, "psy"), m_fire_aura(this, "fire"), m_radiation_aura(this, "radiation"), m_base_aura(this, "base")
+CBaseMonster::CBaseMonster() : m_psy_aura(this, "psy"), m_fire_aura(this, "fire"), m_radiation_aura(this, "radiation"), m_base_aura(this, "base"), m_sleep_aura(this, "sleep")
 {
     m_pPhysics_support = xr_new<CCharacterPhysicsSupport>(CCharacterPhysicsSupport::etBitting, this);
 
@@ -332,6 +332,7 @@ void CBaseMonster::shedule_Update(u32 dt)
     m_fire_aura.update_schedule();
     m_base_aura.update_schedule();
     m_radiation_aura.update_schedule();
+    m_sleep_aura.update_schedule();
 
     control().update_schedule();
 
@@ -357,6 +358,7 @@ void CBaseMonster::Die(CObject* who)
     m_radiation_aura.on_monster_death();
     m_fire_aura.on_monster_death();
     m_base_aura.on_monster_death();
+    m_sleep_aura.on_monster_death();
 
     if (m_anti_aim)
     {
@@ -929,6 +931,13 @@ float CBaseMonster::get_radiation_influence()
 {
     if (g_Alive() || m_radiation_aura.enable_for_dead())
         return m_radiation_aura.calculate();
+    return 0.f;
+}
+
+float CBaseMonster::get_sleep_influence()
+{
+    if (g_Alive() || m_sleep_aura.enable_for_dead())
+        return m_sleep_aura.calculate();
     return 0.f;
 }
 

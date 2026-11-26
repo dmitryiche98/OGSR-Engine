@@ -404,8 +404,13 @@ void CInventoryOwner::SetReputation(CHARACTER_REPUTATION_VALUE reputation)
     if (!trader)
         return;
 
+    const bool changed = CharacterInfo().m_CurrentReputation.value() != reputation;
     CharacterInfo().m_CurrentReputation.set(reputation);
     trader->m_reputation = reputation;
+
+    // "Загублений в Зоні": репутація гравця входить у ставлення всіх НПС до нього - сповіщаємо (from = to = 65535)
+    if (changed && g_actor && EA->ID() == g_actor->ID())
+        g_actor->callback(GameObject::eOnGoodwillChange)(u16(-1), u16(-1));
 }
 
 void CInventoryOwner::ChangeReputation(CHARACTER_REPUTATION_VALUE delta) { SetReputation(Reputation() + delta); }

@@ -232,6 +232,10 @@ void RELATION_REGISTRY::SetCommunityGoodwill(CHARACTER_COMMUNITY_INDEX from_comm
     RELATION_DATA& relation_data = relation_registry().registry().objects(to_character);
 
     relation_data.communities[from_community].SetGoodwill(goodwill);
+
+    // "Загублений в Зоні": колбек і для ставлення угруповання (from = 65535 - "угруповання", to - персонаж)
+    if (g_actor)
+        g_actor->callback(GameObject::eOnGoodwillChange)(u16(-1), to_character);
 }
 
 void RELATION_REGISTRY::ChangeCommunityGoodwill(CHARACTER_COMMUNITY_INDEX from_community, u16 to_character, CHARACTER_GOODWILL delta_goodwill)

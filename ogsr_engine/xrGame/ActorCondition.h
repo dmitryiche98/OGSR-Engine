@@ -99,6 +99,7 @@ public:
 protected:
     float m_fAlcohol;
     float m_fV_Alcohol;
+    float m_fAlcoholDeath{}; // "Загублений в Зоні": alcohol_death - від цього рівня сп'яніння гравець гине (0 - вимкнено)
     float m_fPsyEffectorStart{1.0f}; // Zone: psy health below which the psy post-effect is on
     //--
     float m_fSatiety;

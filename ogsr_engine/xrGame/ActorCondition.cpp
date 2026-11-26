@@ -89,6 +89,7 @@ void CActorCondition::LoadCondition(LPCSTR entity_section)
     m_fPowerLeakSpeed = pSettings->r_float(section, "max_power_leak_speed");
 
     m_fV_Alcohol = pSettings->r_float(section, "alcohol_v");
+    m_fAlcoholDeath = READ_IF_EXISTS(pSettings, r_float, section, "alcohol_death", 0.f);
     m_fPsyEffectorStart = _max(READ_IF_EXISTS(pSettings, r_float, section, "psy_effector_start", 1.0f), 0.01f);
     m_fV_Power = READ_IF_EXISTS(pSettings, r_float, section, "power_v", 0.0f);
 
@@ -176,6 +177,9 @@ void CActorCondition::UpdateCondition()
     }    
 
     m_fAlcohol += m_fV_Alcohol * m_fDeltaTime;
+    // смертельне отруєння алкоголем (до обрізання: випите понад 1.0 теж рахується)
+    if (m_fAlcoholDeath > 0.f && m_fAlcohol >= m_fAlcoholDeath - EPS_L && !GodMode())
+        health() = 0.f;
     clamp(m_fAlcohol, 0.0f, 1.0f);
 
     CEffectorCam* ce = Actor()->Cameras().GetCamEffector((ECamEffectorType)effAlcohol);
@@ -242,6 +246,7 @@ void CActorCondition::AffectDamage_InjuriousMaterialAndMonstersInfluence()
 
     float psy_influence = 0;
     float fire_influence = 0;
+    float sleep_influence = 0; // "Загублений в Зоні": аура сну мутантів - бадьорість (max_power) за секунду
     float radiation_influence = GetInjuriousMaterialDamage(); // Get Radiation from Material
 
     // Add Radiation and Psy Level from Monsters
@@ -257,6 +262,7 @@ void CActorCondition::AffectDamage_InjuriousMaterialAndMonstersInfluence()
         psy_influence += monster->get_psy_influence();
         radiation_influence += monster->get_radiation_influence();
         fire_influence += monster->get_fire_influence();
+        sleep_influence += monster->get_sleep_influence();
     }
     /*
         CPda* const pda						=	m_object->GetPDA();
@@ -291,6 +297,9 @@ void CActorCondition::AffectDamage_InjuriousMaterialAndMonstersInfluence()
     while (m_f_time_affected + one < tg)
     {
         m_f_time_affected += one;
+
+        if (sleep_influence > EPS)
+            SetMaxPower(GetMaxPower() - sleep_influence * one);
 
         for (auto& hit : hits)
         {

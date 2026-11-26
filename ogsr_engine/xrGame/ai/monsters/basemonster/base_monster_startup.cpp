@@ -114,6 +114,7 @@ void CBaseMonster::Load(LPCSTR section)
     m_radiation_aura.load_from_ini(pSettings, section, true);
     m_fire_aura.load_from_ini(pSettings, section);
     m_base_aura.load_from_ini(pSettings, section);
+    m_sleep_aura.load_from_ini(pSettings, section);
 
     m_force_anti_aim = false;
 }
@@ -338,6 +339,8 @@ BOOL CBaseMonster::net_Spawn(CSE_Abstract* DC)
         Actor()->conditions().set_monsters_aura_radius(m_radiation_aura.max_distance());
     if (!fis_zero(m_fire_aura.max_distance()))
         Actor()->conditions().set_monsters_aura_radius(m_fire_aura.max_distance());
+    if (!fis_zero(m_sleep_aura.max_distance()))
+        Actor()->conditions().set_monsters_aura_radius(m_sleep_aura.max_distance());
 
     return (TRUE);
 }

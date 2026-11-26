@@ -55,6 +55,16 @@ void OnCharacterContactInDeath(bool& do_colide, bool bo1, dContact& c, SGameMtl*
     }
 
     surface.mu = l_character_physic_support->m_curr_skin_friction_in_death;
+
+    // "Загублений в Зоні": живі НПС і мутанти проходять крізь трупи (не застрягають і не штовхають їх),
+    // гравець і інші трупи - зіштовхуються, як раніше (corpses_collision у external.ltx)
+    if (Core.Features.test(xrCore::Feature::corpses_collision))
+    {
+        dxGeomUserData* other = retrieveGeomUserData(bo1 ? c.geom.g2 : c.geom.g1);
+        if (other && other->ph_ref_object)
+            if (auto alive = smart_cast<CEntityAlive*>(other->ph_ref_object); alive && alive->g_Alive() && !smart_cast<CActor*>(alive))
+                do_colide = false;
+    }
 }
 
 IC bool is_imotion(interactive_motion* im) { return im && im->is_enabled(); }
