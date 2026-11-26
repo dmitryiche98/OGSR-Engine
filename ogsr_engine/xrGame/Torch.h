@@ -66,6 +66,10 @@ private:
     float flicker_factor(float charge);
     void ApplyLight(); // колір/дальність з урахуванням заряду, аніматора й мерехтіння
 
+    // Заміна ліхтаря: якщо ліхтар гравця світив і покинув слот, ліхтар, що став у слот, вмикається сам.
+    // Порядок рушія буває різним (спершу старий іде, потім новий стає - або навпаки), тому обидва боки.
+    void OnActorTorchLeavesSlot(bool was_on);
+
 public:
     CTorch(void);
     virtual ~CTorch(void);
@@ -79,6 +83,7 @@ public:
     virtual void OnH_B_Independent(bool just_before_destroy);
     virtual void OnMoveToRuck(EItemPlace prevPlace) override;
     virtual void OnMoveToBelt() override;
+    virtual void OnMoveToSlot() override;
 
     virtual void UpdateCL();
 

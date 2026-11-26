@@ -265,7 +265,7 @@ public:
     // броня шолома від куль з урахуванням стану (для вікна захистів)
     float HelmetBulletArmourValue();
 
-    // ПНВ ("Загублений в Зоні"): вбудований у шолом (nightvision_sect шолома) або в костюм із вбудованим шоломом.
+    // ПНВ ("Загублений в Зоні"): шолом з ПНВ має пріоритет, інакше - костюм. Тип - nightvision_type (pp / nv / thermal).
     // Не залежить від ліхтаря і не витрачає його батарею.
     shared_str NightVisionSect();
     bool NightVisionAvailable() { return NightVisionSect().size() != 0; }
@@ -278,7 +278,9 @@ protected:
     void LoadNightVisionSounds();
     bool m_bNightVisionOn{};
     bool m_bNightVisionSndLoaded{};
-    shared_str m_NightVisionCurSect;
+    shared_str m_NightVisionCurSect; // секція предмета, чий ПНВ увімкнено
+    int m_NightVisionRenderMode{-1};  // що ми виставили в r_pnv_mode (-1 - ще не виставляли)
+    void SetNightVisionRenderMode(int mode);
     HUD_SOUND m_NightVisionOnSnd;
     HUD_SOUND m_NightVisionOffSnd;
     HUD_SOUND m_NightVisionIdleSnd;

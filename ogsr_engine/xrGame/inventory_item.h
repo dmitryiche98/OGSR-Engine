@@ -275,6 +275,36 @@ public:
     u8 GetLoadedBeltIndex() { return loaded_belt_index; };
     bool m_highlight_equipped;
     bool m_always_ungroupable;
+
+    // "Загублений в Зоні": предмет на землі може вибухнути від хітів (explosive) і світити (drop_light).
+    // За замовчуванням обидва вимкнені. Опис ключів - у inventory_item.cpp (ZoneLoad).
+private:
+    struct SZoneExplosive
+    {
+        bool on{}, exploded{};
+        float health{}, health_max{};
+        shared_str section; // секція вибуху (клас II_EXPLO з explode_on_spawn = true)
+        u8 amount{};        // 0 - сила завжди 1, 1 - за станом предмета, 2 - за кількістю патронів у пачці
+        u32 hit_mask{};
+    } m_zone_expl;
+    struct SZoneDropLight
+    {
+        bool on{}, processing{};
+        Fcolor color{};
+        float range{};
+        Fvector offset{};
+        shared_str anim;
+        ref_light light;
+    } m_zone_light;
+    void ZoneLoad(LPCSTR section);
+    void ZoneOnHit(SHit* pHDS);
+    void ZoneLightSet(bool on);
+    void ZoneUpdate();
+    float ZoneExplosiveAmount();
+
+public:
+    // для CExplosiveItem з explode_on_spawn: сила й ініціатор вибуху, який щойно замовив предмет
+    static bool ZoneTakePendingExplosion(const shared_str& section, const Fvector& pos, float& scale, u16& initiator);
 };
 
 #include "inventory_item_inline.h"

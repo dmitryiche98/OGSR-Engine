@@ -17,7 +17,7 @@
 
 UILoadingScreen::UILoadingScreen()
     : loadingProgress(nullptr), loadingProgressPercent(nullptr), loadingLogo(nullptr), loadingStage(nullptr), loadingHeader(nullptr), loadingTipNumber(nullptr),
-      loadingTip(nullptr), maxTip(100), loadingLevelName(nullptr), loadingLevelDescription(nullptr)
+      loadingTip(nullptr), maxTip(0), loadingLevelName(nullptr), loadingLevelDescription(nullptr)
 {
     UILoadingScreen::Initialize();
 }
@@ -52,7 +52,8 @@ void UILoadingScreen::Initialize()
     loadingTipNumber = UIHelper::CreateStatic(uiXml, "loading_tip_number", this, false);
     loadingTip = UIHelper::CreateStatic(uiXml, "loading_tip", this, false);
 
-    maxTip = uiXml.ReadAttribInt("loading_tip", 0, "number_of_tips", maxTip);
+    // "Загублений в Зоні": 0 - порахувати поради самому (ls_tip_1, ls_tip_2, ... до першої відсутньої)
+    maxTip = uiXml.ReadAttribInt("loading_tip", 0, "number_of_tips", 0);
 
     loadingLevelName = UIHelper::CreateStatic(uiXml, "loading_level_name", this, false);
     loadingLevelDescription = UIHelper::CreateStatic(uiXml, "loading_level_description", this, false);
@@ -153,7 +154,25 @@ void UILoadingScreen::SetStageTip()
 {
     std::scoped_lock<decltype(loadingLock)> lock(loadingLock);
 
-    u8 tip_num = Random.randI(1, maxTip);
+    if (maxTip == 0)
+    {
+        CStringTable st;
+        string64 id;
+        int n = 0;
+        for (;;)
+        {
+            xr_sprintf(id, "ls_tip_%d", n + 1);
+            if (!xr_strcmp(st.translate(id).c_str(), id)) // рядка немає - translate повертає сам id
+                break;
+            ++n;
+        }
+        maxTip = n ? n : -1; // -1: порад немає, більше не шукаємо
+    }
+    if (maxTip < 1 || tipChosen)
+        return;
+    tipChosen = true;
+
+    const int tip_num = Random.randI(1, maxTip + 1); // randI(min, max) - max не включно
 
     string512 buff;
 
@@ -174,6 +193,12 @@ void UILoadingScreen::SetStageTip()
     }
 }
 
-void UILoadingScreen::Show(bool status) { CUIWindow::Show(status); }
+void UILoadingScreen::Show(bool status)
+{
+    CUIWindow::Show(status);
+    tipChosen = false;
+    if (status)
+        SetStageTip(); // порада - одразу, а не лише після завантаження симуляції
+}
 
 bool UILoadingScreen::IsShown() { return CUIWindow::IsShown(); }

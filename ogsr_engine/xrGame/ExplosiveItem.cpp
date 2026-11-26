@@ -18,6 +18,29 @@ void CExplosiveItem::Load(LPCSTR section)
     m_flags.set(FUsingCondition, TRUE);
     CDelayedActionFuse::Initialize(pSettings->r_float(section, "time_to_explode"), pSettings->r_float(section, "condition_to_explode"));
     VERIFY(pSettings->line_exist(section, "set_timer_particles"));
+    m_bExplodeOnSpawn = READ_IF_EXISTS(pSettings, r_bool, section, "explode_on_spawn", false);
+}
+
+BOOL CExplosiveItem::net_Spawn(CSE_Abstract* DC)
+{
+    const BOOL res = CInventoryItemObject::net_Spawn(DC);
+    if (res && m_bExplodeOnSpawn)
+    {
+        float scale = 1.f;
+        u16 initiator = u16(-1);
+        CInventoryItem::ZoneTakePendingExplosion(cNameSect(), Position(), scale, initiator);
+        clamp(scale, 0.f, 1.f);
+        m_fBlastHit *= scale;
+        m_fBlastHitImpulse *= scale;
+        m_fFragHit *= scale;
+        m_fFragHitImpulse *= scale;
+        m_iFragsNum = iFloor(float(m_iFragsNum) * scale + 0.5f);
+        if (initiator != u16(-1))
+            SetInitiator(initiator);
+        m_bExplodePending = true;
+        processing_activate(); // гарантуємо UpdateCL у першому кадрі
+    }
+    return res;
 }
 
 void CExplosiveItem::net_Destroy()
@@ -49,6 +72,14 @@ void CExplosiveItem::OnEvent(NET_Packet& P, u16 type)
 }
 void CExplosiveItem::UpdateCL()
 {
+    if (m_bExplodePending && !IsExploded())
+    {
+        m_bExplodePending = false;
+        processing_deactivate();
+        Fvector normal;
+        FindNormal(normal);
+        CExplosive::GenExplodeEvent(Position(), normal);
+    }
     CExplosive::UpdateCL();
     inherited::UpdateCL();
 }

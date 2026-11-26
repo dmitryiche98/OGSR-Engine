@@ -397,7 +397,11 @@ void CTorch::OnH_B_Independent(bool just_before_destroy)
     inherited::OnH_B_Independent(just_before_destroy);
     time2hide = TIME_2_HIDE;
 
+    // "Загублений в Зоні": викинутий ліхтар не світить
+    const bool was_on = m_switched_on;
     Switch(false);
+    if (!just_before_destroy)
+        OnActorTorchLeavesSlot(was_on);
 
     HUD_SOUND::StopSound(m_NightVisionOnSnd);
     HUD_SOUND::StopSound(m_NightVisionOffSnd);
@@ -410,18 +414,58 @@ void CTorch::OnH_B_Independent(bool just_before_destroy)
 
 // "Загублений в Зоні": ліхтар гравця в рюкзаку чи на поясі не світить (зокрема після заміни в слоті).
 // НПС тримають ліхтар у рюкзаку і світять ним - їх не чіпаємо.
+static u32 s_actor_torch_left_on_time{}; // коли світний ліхтар гравця покинув слот (0 - ні)
+static constexpr u32 TORCH_SWAP_WINDOW_MS = 1500;
+
+void CTorch::OnActorTorchLeavesSlot(bool was_on)
+{
+    if (!was_on)
+        return;
+    auto actor = smart_cast<CActor*>(H_Parent());
+    if (!actor)
+        return;
+    // новий ліхтар уже в слоті (рушій поставив його раніше, ніж прибрав цей)
+    if (auto other = smart_cast<CTorch*>(actor->inventory().ItemFromSlot(TORCH_SLOT)); other && other != this)
+    {
+        if (!other->m_switched_on)
+            other->Switch(true);
+        s_actor_torch_left_on_time = 0;
+        return;
+    }
+    s_actor_torch_left_on_time = std::max(Device.dwTimeGlobal, 1u);
+}
+
+void CTorch::OnMoveToSlot()
+{
+    inherited::OnMoveToSlot();
+    if (!actor_owned() || !s_actor_torch_left_on_time)
+        return;
+    if (Device.dwTimeGlobal - s_actor_torch_left_on_time <= TORCH_SWAP_WINDOW_MS && !m_switched_on)
+        Switch(true); // без заряду не ввімкнеться (лише клацне)
+    s_actor_torch_left_on_time = 0;
+}
+
 void CTorch::OnMoveToRuck(EItemPlace prevPlace)
 {
     inherited::OnMoveToRuck(prevPlace);
     if (actor_owned())
+    {
+        const bool was_on = m_switched_on;
         Switch(false);
+        if (prevPlace == eItemPlaceSlot)
+            OnActorTorchLeavesSlot(was_on);
+    }
 }
 
 void CTorch::OnMoveToBelt()
 {
     inherited::OnMoveToBelt();
     if (actor_owned())
+    {
+        const bool was_on = m_switched_on;
         Switch(false);
+        OnActorTorchLeavesSlot(was_on);
+    }
 }
 
 void CTorch::UpdateCL()

@@ -63,6 +63,7 @@
 #include "location_manager.h"
 #include "PHCapture.h"
 #include "CustomDetector.h"
+#include "../xr_3da/XR_IOConsole.h"
 
 // Tip for action for object we're looking at
 constexpr const char* m_sCarCharacterUseAction = "car_character_use";
@@ -1478,6 +1479,10 @@ ActorRestoreParams CActor::ActiveArtefactsOnBelt()
         }
     }
 
+    // "Загублений в Зоні": рюкзак (артефакт у слоті 11) діє як артефакт на поясі - power_restore_speed тощо
+    if (auto backpack = smart_cast<CArtefact*>(inventory().m_slots[BACKPACK_SLOT].m_pIItem))
+        ApplyArtefactEffects(r, backpack);
+
     if (Core.Features.test(xrCore::Feature::outfit_af))
     {
         PIItem helm = inventory().m_slots[HELMET_SLOT].m_pIItem;
@@ -2051,19 +2056,47 @@ float CActor::HelmetBulletArmourValue()
 //----------------------------------------------------------------------------------------------------
 // ПНВ ("Загублений в Зоні")
 
+// Джерело ПНВ - секція предмета: шолом, якщо в нього є ПНВ, інакше костюм.
+// У секції предмета:
+//   nightvision_sect = <секція постефекту> (effector_nightvision_good / _bad) - необов'язково для nv/thermal
+//   nightvision_type = pp | nv | thermal
+//     pp      - лише постефект (за замовчуванням, як було)
+//     nv      - шейдерний ПНВ рушія (r_pnv_mode 1) + постефект, якщо заданий
+//     thermal - тепловізор рушія (r_pnv_mode 2) + постефект, якщо заданий
+static bool item_has_night_vision(const shared_str& sect)
+{
+    return pSettings->line_exist(sect, "nightvision_sect") || pSettings->line_exist(sect, "nightvision_type");
+}
+
+static int night_vision_render_mode(const shared_str& item_sect)
+{
+    LPCSTR type = READ_IF_EXISTS(pSettings, r_string, item_sect, "nightvision_type", "pp");
+    if (!xr_strcmp(type, "nv"))
+        return 1;
+    if (!xr_strcmp(type, "thermal"))
+        return 2;
+    return 0;
+}
+
 shared_str CActor::NightVisionSect()
 {
     if (PIItem helm = inventory().m_slots[HELMET_SLOT].m_pIItem)
-    {
-        const shared_str& sect = helm->object().cNameSect();
-        if (pSettings->line_exist(sect, "nightvision_sect"))
-            return pSettings->r_string(sect, "nightvision_sect");
-    }
-    // ПНВ костюма - лише якщо в нього вбудований шолом
-    const CCustomOutfit* outfit = GetOutfit();
-    if (outfit && outfit->m_bBuiltInHelmet && outfit->m_NightVisionSect.size())
-        return outfit->m_NightVisionSect;
+        if (item_has_night_vision(helm->object().cNameSect()))
+            return helm->object().cNameSect();
+    if (PIItem outfit = inventory().m_slots[OUTFIT_SLOT].m_pIItem)
+        if (item_has_night_vision(outfit->object().cNameSect()))
+            return outfit->object().cNameSect();
     return shared_str();
+}
+
+void CActor::SetNightVisionRenderMode(int mode)
+{
+    if (m_NightVisionRenderMode == mode)
+        return;
+    m_NightVisionRenderMode = mode;
+    string32 cmd;
+    xr_sprintf(cmd, "r_pnv_mode %d", mode);
+    Console->Execute(cmd);
 }
 
 void CActor::LoadNightVisionSounds()
@@ -2117,30 +2150,43 @@ void CActor::SwitchNightVision(bool vision_on)
             }
         }
 
+        const bool was_on = m_bNightVisionOn;
+        if (was_on && m_NightVisionCurSect != sect)
+            if (CEffectorPP* pp = Cameras().GetPPEffector((EEffectorPPType)effNightvision))
+                pp->Stop(1.0f); // інший пристрій - інший постефект
+
         m_bNightVisionOn = true;
         m_NightVisionCurSect = sect;
-        if (!Cameras().GetPPEffector((EEffectorPPType)effNightvision))
+        if (pSettings->line_exist(sect, "nightvision_sect") && !Cameras().GetPPEffector((EEffectorPPType)effNightvision))
+            AddEffector(this, effNightvision, pSettings->r_string(sect, "nightvision_sect"));
+        SetNightVisionRenderMode(night_vision_render_mode(sect));
+        if (!was_on)
         {
-            AddEffector(this, effNightvision, sect);
             HUD_SOUND::PlaySound(m_NightVisionOnSnd, Position(), this, first_person);
             HUD_SOUND::PlaySound(m_NightVisionIdleSnd, Position(), this, first_person, true);
         }
         return;
     }
 
+    const bool was_on = m_bNightVisionOn;
     m_bNightVisionOn = false;
     if (CEffectorPP* pp = Cameras().GetPPEffector((EEffectorPPType)effNightvision))
-    {
         pp->Stop(1.0f);
+    SetNightVisionRenderMode(0);
+    if (was_on)
         HUD_SOUND::PlaySound(m_NightVisionOffSnd, Position(), this, first_person);
-    }
     HUD_SOUND::StopSound(m_NightVisionIdleSnd);
 }
 
 void CActor::UpdateNightVision()
 {
     if (!m_bNightVisionOn)
+    {
+        // r_pnv_mode зберігається в user.ltx: після виходу з увімкненим ПНВ скидаємо при першому оновленні
+        if (m_NightVisionRenderMode != 0 && this == Level().CurrentViewEntity())
+            SetNightVisionRenderMode(0);
         return;
+    }
     const shared_str sect = NightVisionSect();
     // зняли шолом / змінили на шолом без ПНВ або з іншим ПНВ - вимикаємо, гравець увімкне знову
     if (!sect.size() || sect != m_NightVisionCurSect)
@@ -2149,6 +2195,7 @@ void CActor::UpdateNightVision()
         return;
     }
     // після завантаження рівня ефектор міг зникнути
-    if (!Cameras().GetPPEffector((EEffectorPPType)effNightvision))
-        AddEffector(this, effNightvision, sect);
+    if (pSettings->line_exist(sect, "nightvision_sect") && !Cameras().GetPPEffector((EEffectorPPType)effNightvision))
+        AddEffector(this, effNightvision, pSettings->r_string(sect, "nightvision_sect"));
+    SetNightVisionRenderMode(night_vision_render_mode(sect));
 }

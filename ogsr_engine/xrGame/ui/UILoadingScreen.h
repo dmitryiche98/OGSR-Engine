@@ -29,7 +29,8 @@ class UILoadingScreen : public ILoadingScreen, public CUIWindow
     CUIStatic* loadingLevelName;
     CUIStatic* loadingLevelDescription;
 
-    u32 maxTip;
+    int maxTip;
+    bool tipChosen{}; // одна порада на все завантаження
 
 public:
     UILoadingScreen();

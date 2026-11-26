@@ -19,7 +19,12 @@ public:
     virtual ~CExplosiveItem(void);
 
     virtual void Load(LPCSTR section);
-    virtual BOOL net_Spawn(CSE_Abstract* DC) { return CInventoryItemObject::net_Spawn(DC); }
+    virtual BOOL net_Spawn(CSE_Abstract* DC);
+
+    // "Загублений в Зоні": explode_on_spawn = true - вибух одразу після появи (вибухові предмети на землі,
+    // CInventoryItem::ZoneOnHit). Сила blast/frag множиться на кількість вмісту предмета.
+    bool m_bExplodeOnSpawn{};
+    bool m_bExplodePending{};
     virtual void net_Destroy();
     virtual void net_Export(CSE_Abstract* E) { CInventoryItemObject::net_Export(E); }
     virtual void net_Relcase(CObject* O);

@@ -25,6 +25,8 @@
 #include "alife_registry_wrappers.h"
 #include "alife_simulator_header.h"
 #include "grenade.h"
+#include "WeaponAmmo.h"
+#include "../xr_3da/LightAnimLibrary.h"
 
 #ifdef DEBUG
 #include "debug_renderer.h"
@@ -85,6 +87,8 @@ void CInventoryItem::Load(LPCSTR section)
     // (як костюми і зброя; коефіцієнти - immunities_sect). Напр. шоломи.
     if (READ_IF_EXISTS(pSettings, r_bool, section, "use_condition", false))
         m_flags.set(FUsingCondition, TRUE);
+
+    ZoneLoad(section);
 
     ISpatial* self = smart_cast<ISpatial*>(this);
     if (self)
@@ -216,6 +220,8 @@ bool CInventoryItem::IsPlaceable(u8 min_slot, u8 max_slot)
 
 void CInventoryItem::Hit(SHit* pHDS)
 {
+    ZoneOnHit(pHDS);
+
     if (!m_flags.test(FUsingCondition))
         return;
 
@@ -248,9 +254,10 @@ void CInventoryItem::OnH_A_Independent()
 {
     m_eItemPlace = eItemPlaceUndefined;
     inherited::OnH_A_Independent();
+    ZoneLightSet(true);
 }
 
-void CInventoryItem::OnH_B_Chield() {}
+void CInventoryItem::OnH_B_Chield() { ZoneLightSet(false); }
 
 void CInventoryItem::OnH_A_Chield() { inherited::OnH_A_Chield(); }
 #ifdef DEBUG
@@ -259,6 +266,8 @@ extern Flags32 dbg_net_Draw_Flags;
 
 void CInventoryItem::UpdateCL()
 {
+    ZoneUpdate();
+
 #ifdef DEBUG
     if (bDebug)
     {
@@ -352,6 +361,11 @@ BOOL CInventoryItem::net_Spawn(CSE_Abstract* DC)
         }
     }
 
+    m_zone_expl.health = m_zone_expl.health_max;
+    m_zone_expl.exploded = false;
+    if (e->ID_Parent == u16(-1))
+        ZoneLightSet(true); // лежить на землі
+
     CSE_ALifeInventoryItem* pSE_InventoryItem = smart_cast<CSE_ALifeInventoryItem*>(e);
     if (!pSE_InventoryItem)
         return TRUE;
@@ -361,6 +375,9 @@ BOOL CInventoryItem::net_Spawn(CSE_Abstract* DC)
 
 void CInventoryItem::net_Destroy()
 {
+    ZoneLightSet(false);
+    m_zone_light.light.destroy();
+
     //инвентарь которому мы принадлежали
     //.	m_pCurrentInventory = NULL;
 }
@@ -648,3 +665,167 @@ void CInventoryItem::OnMoveToRuck(EItemPlace prevPlace)
         }
     }
 };
+
+//----------------------------------------------------------------------------------------------------
+// "Загублений в Зоні": вибухові та світні предмети на землі.
+//
+// Вибух (усе в секції предмета, за замовчуванням вимкнено):
+//   explosive            = true
+//   explosive_health     = 1.0            ; скільки шкоди (сума хітів) витримує, поки лежить на землі
+//   explosive_section    = <секція>       ; клас II_EXPLO з explode_on_spawn = true - тип і сила вибуху
+//   explosive_amount     = none | condition | ammo  ; сила вибуху за станом (бензин) чи патронами в пачці;
+//                                                   ; на нулі предмет не вибухає
+//   explosive_hit_types  = fire_wound, wound, wound_2, strike, explosion, burn   ; які хіти рахуються
+// Предмет зникає, а на його місці з'являється explosive_section і одразу вибухає.
+//
+// Світло на землі (у руках і в інвентарі - вимкнене):
+//   drop_light           = true
+//   drop_light_color     = r, g, b        ; яскравість до ~3
+//   drop_light_range     = 4
+//   drop_light_offset    = x, y, z        ; від центру предмета, у його системі координат
+//   drop_light_animator  = <аніматор>     ; напр. мерехтіння смолоскипа (множник кольору)
+
+namespace
+{
+struct SZonePendingExplosion
+{
+    shared_str section;
+    Fvector pos;
+    float scale;
+    u16 initiator;
+    u32 time;
+};
+xr_vector<SZonePendingExplosion> g_zone_pending_explosions;
+} // namespace
+
+void CInventoryItem::ZoneLoad(LPCSTR section)
+{
+    m_zone_expl = SZoneExplosive{};
+    if (READ_IF_EXISTS(pSettings, r_bool, section, "explosive", false))
+    {
+        m_zone_expl.section = READ_IF_EXISTS(pSettings, r_string, section, "explosive_section", "");
+        m_zone_expl.on = m_zone_expl.section.size() && pSettings->section_exist(m_zone_expl.section);
+        ASSERT_FMT(m_zone_expl.on || !m_zone_expl.section.size(), "[%s]: explosive_section [%s] not found", section, m_zone_expl.section.c_str());
+        m_zone_expl.health_max = m_zone_expl.health = READ_IF_EXISTS(pSettings, r_float, section, "explosive_health", 1.f);
+        LPCSTR amount = READ_IF_EXISTS(pSettings, r_string, section, "explosive_amount", "none");
+        m_zone_expl.amount = !xr_strcmp(amount, "condition") ? 1 : !xr_strcmp(amount, "ammo") ? 2 : 0;
+        LPCSTR types = READ_IF_EXISTS(pSettings, r_string, section, "explosive_hit_types", "fire_wound, wound, wound_2, strike, explosion, burn");
+        string64 tmp;
+        for (u32 i = 0, n = _GetItemCount(types); i < n; ++i)
+            m_zone_expl.hit_mask |= 1u << u32(ALife::g_tfString2HitType(_Trim(_GetItem(types, i, tmp))));
+    }
+
+    m_zone_light.on = READ_IF_EXISTS(pSettings, r_bool, section, "drop_light", false);
+    if (m_zone_light.on)
+    {
+        const Fvector c = READ_IF_EXISTS(pSettings, r_fvector3, section, "drop_light_color", Fvector().set(1.f, 0.6f, 0.25f));
+        m_zone_light.color.set(c.x, c.y, c.z, 1.f);
+        m_zone_light.range = READ_IF_EXISTS(pSettings, r_float, section, "drop_light_range", 4.f);
+        m_zone_light.offset = READ_IF_EXISTS(pSettings, r_fvector3, section, "drop_light_offset", Fvector().set(0.f, 0.f, 0.f));
+        m_zone_light.anim = READ_IF_EXISTS(pSettings, r_string, section, "drop_light_animator", "");
+    }
+}
+
+float CInventoryItem::ZoneExplosiveAmount()
+{
+    switch (m_zone_expl.amount)
+    {
+    case 1: return GetCondition();
+    case 2:
+        if (auto ammo = cast_weapon_ammo(); ammo && ammo->m_boxSize)
+            return float(ammo->m_boxCurr) / float(ammo->m_boxSize);
+        return 1.f;
+    default: return 1.f;
+    }
+}
+
+void CInventoryItem::ZoneOnHit(SHit* pHDS)
+{
+    if (!m_zone_expl.on || m_zone_expl.exploded || object().H_Parent() || !(m_zone_expl.hit_mask & (1u << u32(pHDS->hit_type))))
+        return;
+    const float amount = ZoneExplosiveAmount();
+    if (amount <= 0.f) // порожня каністра, пачка без патронів
+        return;
+    m_zone_expl.health -= pHDS->damage();
+    if (m_zone_expl.health > 0.f)
+        return;
+
+    m_zone_expl.exploded = true;
+    g_zone_pending_explosions.push_back({m_zone_expl.section, object().Position(), amount, pHDS->who ? pHDS->who->ID() : u16(-1), Device.dwTimeGlobal});
+    Level().spawn_item(m_zone_expl.section.c_str(), object().Position(), object().ai_location().level_vertex_id(), u16(-1));
+    ZoneLightSet(false);
+    object().DestroyObject();
+}
+
+bool CInventoryItem::ZoneTakePendingExplosion(const shared_str& section, const Fvector& pos, float& scale, u16& initiator)
+{
+    for (auto it = g_zone_pending_explosions.begin(); it != g_zone_pending_explosions.end();)
+    {
+        if (Device.dwTimeGlobal - it->time > 10000) // застарілий запис
+        {
+            it = g_zone_pending_explosions.erase(it);
+            continue;
+        }
+        if (it->section == section && it->pos.distance_to_sqr(pos) < 4.f)
+        {
+            scale = it->scale;
+            initiator = it->initiator;
+            g_zone_pending_explosions.erase(it);
+            return true;
+        }
+        ++it;
+    }
+    return false;
+}
+
+void CInventoryItem::ZoneLightSet(bool on)
+{
+    if (!m_zone_light.on)
+        return;
+    if (on)
+    {
+        if (!m_zone_light.light)
+        {
+            m_zone_light.light = ::Render->light_create();
+            m_zone_light.light->set_shadow(false);
+            m_zone_light.light->set_moveable(true);
+        }
+        m_zone_light.light->set_color(m_zone_light.color);
+        m_zone_light.light->set_range(m_zone_light.range);
+        m_zone_light.light->set_active(true);
+        if (!m_zone_light.processing)
+        {
+            object().processing_activate(); // UpdateCL і для предмета, що спить на землі (позиція, мерехтіння)
+            m_zone_light.processing = true;
+        }
+        ZoneUpdate();
+        return;
+    }
+    if (m_zone_light.light)
+        m_zone_light.light->set_active(false);
+    if (m_zone_light.processing)
+    {
+        object().processing_deactivate();
+        m_zone_light.processing = false;
+    }
+}
+
+void CInventoryItem::ZoneUpdate()
+{
+    if (!m_zone_light.on || !m_zone_light.light || !m_zone_light.light->get_active())
+        return;
+    Fvector pos;
+    object().XFORM().transform_tiny(pos, m_zone_light.offset);
+    m_zone_light.light->set_position(pos);
+    if (m_zone_light.anim.size())
+        if (CLAItem* lanim = LALib.FindItem(m_zone_light.anim.c_str()))
+        {
+            int frame;
+            const u32 clr = lanim->CalculateBGR(Device.fTimeGlobal, frame); // BGR
+            Fcolor c = m_zone_light.color;
+            c.r *= float(color_get_B(clr)) / 255.f;
+            c.g *= float(color_get_G(clr)) / 255.f;
+            c.b *= float(color_get_R(clr)) / 255.f;
+            m_zone_light.light->set_color(c);
+        }
+}
