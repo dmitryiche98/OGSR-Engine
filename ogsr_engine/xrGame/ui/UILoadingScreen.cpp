@@ -68,7 +68,7 @@ void UILoadingScreen::Update(const int stagesCompleted, const int stagesTotal)
     if (loadingProgress->GetProgressPos() < progress)
         loadingProgress->SetProgressPos(progress);
 
-    if (loadingProgressPercent)
+    if (loadingProgressPercent && !finalTitle)
     {
         char buf[5];
         xr_sprintf(buf, "%.0f%%", loadingProgress->GetProgressPos());
@@ -148,6 +148,13 @@ void UILoadingScreen::SetStageTitle(const char* title)
 
     if (loadingStage)
         loadingStage->SetText(title);
+    // "Загублений в Зоні": рядка стадії немає (на його місці порада) - заголовок кінця завантаження
+    // ("Натисніть будь-яку клавішу...") показуємо замість відсотків
+    else if (loadingProgressPercent && loadingProgress->GetProgressPos() >= loadingProgress->GetRange_max() - EPS_L)
+    {
+        loadingProgressPercent->SetText(title);
+        finalTitle = true;
+    }
 }
 
 void UILoadingScreen::SetStageTip()
@@ -197,6 +204,7 @@ void UILoadingScreen::Show(bool status)
 {
     CUIWindow::Show(status);
     tipChosen = false;
+    finalTitle = false;
     if (status)
         SetStageTip(); // порада - одразу, а не лише після завантаження симуляції
 }

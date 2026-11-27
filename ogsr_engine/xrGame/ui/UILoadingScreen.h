@@ -31,6 +31,7 @@ class UILoadingScreen : public ILoadingScreen, public CUIWindow
 
     int maxTip;
     bool tipChosen{}; // одна порада на все завантаження
+    bool finalTitle{}; // "натисніть будь-яку клавішу" на місці відсотків (коли рядка стадії немає)
 
 public:
     UILoadingScreen();

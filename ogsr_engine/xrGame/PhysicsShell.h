@@ -336,6 +336,7 @@ public:
     virtual void EnableCollision() = 0;
     virtual void SetRemoveCharacterCollLADisable() = 0;
     virtual void DisableCharacterCollision() = 0;
+    virtual void EnableCharacterCollision() = 0;
     virtual void PureStep(float step = fixed_step) = 0;
     virtual void SetGlTransformDynamic(const Fmatrix& form) = 0;
     virtual void CollideAll() = 0;

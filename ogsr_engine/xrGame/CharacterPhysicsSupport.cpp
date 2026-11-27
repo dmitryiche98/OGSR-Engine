@@ -515,6 +515,16 @@ void CCharacterPhysicsSupport::in_UpdateCL()
 
         UpdateDeathAnims();
         UpdateFrictionAndJointResistanse();
+
+        if (m_restore_char_collision_time && Device.dwTimeGlobal > m_restore_char_collision_time)
+        {
+            CActor* actor = Actor();
+            if (!actor || actor->Position().distance_to_sqr(mXFORM.c) > 1.2f * 1.2f)
+            {
+                m_pPhysicsShell->EnableCharacterCollision();
+                m_restore_char_collision_time = 0;
+            }
+        }
     }
     else if (!m_EntityAlife.g_Alive() && !m_EntityAlife.use_simplified_visual())
     {
@@ -760,6 +770,8 @@ void CCharacterPhysicsSupport::ActivateShell(CObject* who)
     if (!DoCharacterShellCollide())
     {
         m_pPhysicsShell->DisableCharacterCollision();
+        if (Core.Features.test(xrCore::Feature::corpses_collision))
+            m_restore_char_collision_time = Device.dwTimeGlobal + 3000;
     }
     m_pPhysicsShell->set_LinearVel(velocity);
     K->CalculateBones_Invalidate();

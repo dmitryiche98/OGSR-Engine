@@ -54,6 +54,7 @@ public:
 
     static void SetCharacterClass(CPHObject& obj);
     static void SetCharacterClassNotCollide(CPHObject& obj);
+    static void SetCharacterClassCollide(CPHObject& obj); // "Загублений в Зоні": скасувати SetCharacterClassNotCollide
 
     static void SetRagDollClass(CPHObject& obj);
     static void SetRagDollClassNotCollide(CPHObject& obj);

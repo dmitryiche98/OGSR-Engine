@@ -97,6 +97,9 @@ private:
     BOOL character_have_wounded_state;
 
     u32 m_physics_shell_animated_time_destroy{u32(-1)};
+    // "Загублений в Зоні": труп добитого пораненого спершу прохідний (щоб не з'явитися всередині гравця),
+    // з цього часу повертаємо йому зіткнення з персонажами, щойно гравець відійде (0 - не треба)
+    u32 m_restore_char_collision_time{};
 
     // gray_wolf<
 public:
