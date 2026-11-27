@@ -711,6 +711,8 @@ void CUIMapWnd::ShowHint(CUIWindow* parent, LPCSTR text)
     m_hint->SetWndPos(r.lt);
 }
 
+CUIWindow* CUIMapWnd::HintOwner() { return m_hint->GetOwner(); }
+
 void CUIMapWnd::HideHint(CUIWindow* parent)
 {
     if (m_hint->GetOwner() == parent)

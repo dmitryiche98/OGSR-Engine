@@ -577,6 +577,11 @@ void CUILevelMap::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
     case MAP_SHOW_HINT: {
         CMapSpot* sp = smart_cast<CMapSpot*>(pWnd);
         VERIFY(sp);
+        // "Загублений в Зоні": підказку забирала мітка, що першою отримала фокус, а фокус роздається в порядку
+        // списку - знизу вгору. Тож під курсором перемагала нижня (гравець). Тепер вища за priority її перехоплює.
+        if (CMapSpot* owner = smart_cast<CMapSpot*>(MapWnd()->HintOwner()))
+            if (owner != sp && owner->MapLocation()->DrawPriority() < sp->MapLocation()->DrawPriority())
+                MapWnd()->HideHint(owner);
         MapWnd()->ShowHint(pWnd, sp->GetHint());
     }
     break;

@@ -90,6 +90,7 @@ public:
 
     void ShowHint(CUIWindow* parent, LPCSTR text);
     void HideHint(CUIWindow* parent);
+    CUIWindow* HintOwner(); // "Загублений в Зоні"
     void Hint(const shared_str& text);
     virtual bool OnMouse(float x, float y, EUIMessages mouse_action);
     virtual bool OnKeyboard(int dik, EUIMessages keyboard_action);
