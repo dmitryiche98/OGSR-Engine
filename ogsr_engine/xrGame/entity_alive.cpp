@@ -9,6 +9,7 @@
 #include "xrmessages.h"
 #include "level.h"
 #include "../Include/xrRender/Kinematics.h"
+#include "../xr_3da/vis_common.h"
 #include "relation_registry.h"
 #include "monster_community.h"
 #include "entitycondition.h"
@@ -215,6 +216,42 @@ void CEntityAlive::shedule_Update(u32 dt)
             KillEntity(ID());
         }
     }
+
+    if (!g_Alive())
+        UpdateCorpseBounds();
+}
+
+// "Загублений в Зоні": межі трупа за кістками. Рушій відсікає об'єкт за сферою з ogf (поза прив'язки) навколо XFORM,
+// а XFORM рагдола йде за кореневим тілом. Якщо в моделі ця сфера мала чи зміщена (бюрер), лежачий труп випадає з
+// неї: зблизька зникає, а відійдеш чи відвернешся - з'являється. Тому для трупа сферу й бокс рахуємо за кістками.
+void CEntityAlive::UpdateCorpseBounds()
+{
+    IKinematics* K = smart_cast<IKinematics*>(Visual());
+    if (!K || !m_pPhysicsShell)
+        return;
+    if (Device.vCameraPosition.distance_to_sqr(Position()) > _sqr(150.f))
+        return;
+
+    K->CalculateBones(TRUE);
+    Fbox b;
+    b.invalidate();
+    const u16 n = K->LL_BoneCount();
+    for (u16 i = 0; i < n; ++i)
+        b.modify(K->LL_GetTransform(i).c);
+    if (b.is_valid() == false)
+        return;
+    b.grow(0.6f); // кістки - осі кінцівок, плоть і голова виступають
+
+    vis_data& v = Visual()->getVisData();
+    // лише розширюємо: не робимо меншою, ніж у моделі, щоб не зіпсувати те, що працювало
+    Fbox nb = b;
+    if (v.box.is_valid())
+        nb.merge(v.box);
+    if (v.box.is_valid() && nb.min.similar(v.box.min, 0.05f) && nb.max.similar(v.box.max, 0.05f))
+        return;
+    v.box.set(nb);
+    nb.getsphere(v.sphere.P, v.sphere.R);
+    spatial_move();
 }
 
 BOOL CEntityAlive::net_Spawn(CSE_Abstract* DC)

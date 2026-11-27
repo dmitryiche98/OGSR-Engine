@@ -53,6 +53,7 @@ public:
     virtual BOOL net_SaveRelevant();
 
     virtual void shedule_Update(u32 dt);
+    void UpdateCorpseBounds(); // "Загублений в Зоні": межі трупа за кістками рагдола
     virtual void create_anim_mov_ctrl(CBlend* b);
     virtual void destroy_anim_mov_ctrl();
 
