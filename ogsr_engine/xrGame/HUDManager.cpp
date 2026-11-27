@@ -236,7 +236,7 @@ bool need_render_hud()
     return true;
 }
 
-void CHUDManager::Render_SMAP(u32 context_id) { Render_Actor_Shadow(context_id); }
+void CHUDManager::Render_SMAP(u32 context_id, const Fvector& light_pos) { Render_Actor_Shadow(context_id, light_pos); }
 
 void CHUDManager::Render_MAIN(u32 context_id)
 {
@@ -262,7 +262,7 @@ void CHUDManager::Render_MAIN(u32 context_id)
     // Render_Actor_FirstPersonBody(context_id);
 }
 
-void CHUDManager::Render_Actor_Shadow(u32 context_id) // added by KD
+void CHUDManager::Render_Actor_Shadow(u32 context_id, const Fvector& light_pos) // added by KD
 {
     if (!psActorFlags.test(AF_ACTOR_SHADOW))
         return;
@@ -287,12 +287,12 @@ void CHUDManager::Render_Actor_Shadow(u32 context_id) // added by KD
     if (flashlight && flashlight->torch_active())
         return;
 */
+    // "Загублений в Зоні": ліхтар гравця (у слоті чи на зброї) світить від камери, і власна модель у його тіні
+    // дає тінь голови на стіні. Тому пропускаємо гравця лише в тіньовій карті джерела біля камери -
+    // тінь від сонця й інших ламп лишається (раніше з увімкненим ліхтарем зникала вся тінь гравця).
     const auto torch = smart_cast<CTorch*>(A->inventory().ItemFromSlot(TORCH_SLOT));
-    if (torch && torch->torch_active())
-        return;
-
     const auto wpn = smart_cast<CWeapon*>(A->inventory().ActiveItem());
-    if (wpn && (wpn->IsFlashlightOn()))
+    if (((torch && torch->torch_active()) || (wpn && wpn->IsFlashlightOn())) && light_pos.distance_to_sqr(Device.vCameraPosition) < 1.f)
         return;
 
     std::scoped_lock slock(render_lock);

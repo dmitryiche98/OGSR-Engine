@@ -76,6 +76,7 @@ public:
 
     CUICustomMap* m_tgtMap;
     Fvector2 m_tgtCenter;
+    bool m_bInstantMove{}; // "Загублений в Зоні": наступний переліт мапи - миттєвий (перше відкриття)
     CUIMapWnd();
     virtual ~CUIMapWnd();
 

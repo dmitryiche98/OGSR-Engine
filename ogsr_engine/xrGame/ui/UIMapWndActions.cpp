@@ -189,6 +189,8 @@ void CMapActionZoomControl::init_internal()
         m_endMovingTime += map_zoom_time;
     else if (bMove)
         m_endMovingTime += std::max(dist / map_resize_speed, min_move_time);
+    if (m_object->m_bInstantMove)
+        m_endMovingTime = Device.fTimeGlobal;
 }
 
 void CMapActionZoomControl::update_target_state()
@@ -247,7 +249,7 @@ void CMapActionMinimize::initialize()
 {
     m_targetZoom = m_object->GlobalMap()->GetMinZoom();
     inherited::initialize();
-    m_endMovingTime = Device.fTimeGlobal + map_zoom_time;
+    m_endMovingTime = Device.fTimeGlobal + (m_object->m_bInstantMove ? 0.f : map_zoom_time);
 }
 
 void CMapActionMinimize::finalize() { inherited::finalize(); }
@@ -255,6 +257,7 @@ void CMapActionMinimize::finalize() { inherited::finalize(); }
 void CMapActionIdle::initialize()
 {
     inherited::initialize();
+    m_object->m_bInstantMove = false;
     m_object->UpdateScroll();
 }
 

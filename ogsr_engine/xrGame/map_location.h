@@ -40,6 +40,7 @@ protected:
     CSE_ALifeDynamicObject* m_owner_se_object;
     u16 m_refCount;
     int m_ttl;
+    int m_draw_priority{}; // "Загублений в Зоні": атрибут priority у map_spots.xml - більше малюється поверх
     u32 m_actual_time;
     Fvector m_position_global; // last global position, actual time only current frame
 
@@ -76,6 +77,7 @@ public:
 
     LPCSTR GetType() const { return m_type; };
     Fvector2 SpotSize();
+    IC int DrawPriority() const { return m_draw_priority; }
     IC bool IsUserDefined() const { return !!m_flags.test(eUserDefined); }
     IC void SetUserDefinedFlag(BOOL state) { m_flags.set(eUserDefined, state); }
     void InitUserSpot(const shared_str& level_name, const Fvector& pos);

@@ -59,7 +59,7 @@ public:
 
     virtual void Load();
 
-    void Render_SMAP(u32 context_id) override;
+    void Render_SMAP(u32 context_id, const Fvector& light_pos) override;
     void Render_MAIN(u32 context_id) override;
 
     virtual void OnFrame();
@@ -91,6 +91,6 @@ public:
     CHUDTarget* GetTarget() const { return m_pHUDTarget; }
 
 private:
-    void Render_Actor_Shadow(u32 context_id);
+    void Render_Actor_Shadow(u32 context_id, const Fvector& light_pos);
     // void Render_Actor_FirstPersonBody(u32 context_id);
 };

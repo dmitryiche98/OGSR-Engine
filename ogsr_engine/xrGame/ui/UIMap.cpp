@@ -419,6 +419,19 @@ void CUILevelMap::Init(shared_str name, CInifile& gameLtx, LPCSTR sh_name)
 #endif
 }
 
+// "Загублений в Зоні": мітки додаються дочірніми вікнами, а ті малюються в порядку додавання. Порядок списку
+// локацій довільний (std::sort лише відсуває неактуальні в кінець), тож сортуємо за priority з map_spots.xml:
+// вищий пріоритет додається останнім і опиняється поверх.
+static xr_vector<CMapLocation*> SortedLocations()
+{
+    xr_vector<CMapLocation*> res;
+    res.reserve(Level().MapManager().Locations().size());
+    for (auto& l : Level().MapManager().Locations())
+        res.push_back(l.location);
+    std::stable_sort(res.begin(), res.end(), [](const CMapLocation* a, const CMapLocation* b) { return a->DrawPriority() < b->DrawPriority(); });
+    return res;
+}
+
 void CUILevelMap::UpdateSpots()
 {
     DetachAll();
@@ -431,11 +444,10 @@ void CUILevelMap::UpdateSpots()
     if (FALSE == MapWnd()->ActiveMapRect().intersected(_r))
         return;
 
-    Locations& ls = Level().MapManager().Locations();
-    for (auto& l : ls)
+    for (CMapLocation* l : SortedLocations())
     {
-        if (l.location->Update())
-            l.location->UpdateLevelMap(this);
+        if (l->Update())
+            l->UpdateLevelMap(this);
     }
 
     for (auto& it : m_ChildWndList)
@@ -594,10 +606,9 @@ void CUIMiniMap::UpdateSpots()
 {
     DetachAll();
 
-    Locations& ls = Level().MapManager().Locations();
-    for (auto& l : ls)
+    for (CMapLocation* l : SortedLocations())
     {
-        l.location->UpdateMiniMap(this);
+        l->UpdateMiniMap(this);
     }
 
     for (auto& it : m_ChildWndList)

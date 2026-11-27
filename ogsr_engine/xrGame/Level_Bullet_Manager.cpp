@@ -10,6 +10,8 @@
 #include "gamepersistent.h"
 #include "Weapon.h"
 #include "mt_config.h"
+#include "../xr_3da/xr_collide_form.h"
+#include "../Include/xrRender/Kinematics.h"
 
 #ifdef DEBUG
 #include "debug_renderer.h"
@@ -394,12 +396,42 @@ void CBulletManager::Render()
     UIRender->CacheSetCullMode(IUIRender::cmCCW);
 }
 
+// "Загублений в Зоні": кулі рахуються в паралельному потоці, а там CCF_Skeleton не оновлює стан кісток
+// (_RayQuery викликає Calculate() лише на основному потоці). Якщо на основному потоці по об'єкту давно ніхто не
+// стріляв променем (ящик не під прицілом, приціл схований у зумі снайперки), його форма лишається порожньою або
+// застарілою - куля проходить крізь ящик/фізоб'єкт, хіт не надходить. Тому тут, на основному потоці, заздалегідь
+// оновлюємо форми всіх об'єктів на шляху кожної кулі на наступний кадр.
+static void PrepareBulletTargets(const xr_vector<SBullet>& bullets)
+{
+    static xr_vector<ISpatial*> spatial;
+    for (const SBullet& b : bullets)
+    {
+        const float range = std::min(b.speed * 0.1f, b.max_dist - b.fly_dist); // з запасом на кадр до 100 мс
+        if (range <= EPS_L)
+            continue;
+        spatial.clear();
+        g_SpatialSpace->q_ray(spatial, 0, STYPE_COLLIDEABLE, b.pos, b.dir, range);
+        for (ISpatial* sp : spatial)
+        {
+            CObject* o = sp->dcast_CObject();
+            if (!o || !o->collidable.model || o->collidable.model->Type() != cftObject)
+                continue;
+            if (CCF_Skeleton* sk = smart_cast<CCF_Skeleton*>(o->collidable.model))
+                if (smart_cast<IKinematics*>(o->Visual()))
+                    sk->Calculate();
+        }
+    }
+}
+
 void CBulletManager::CommitRenderSet() // @ the end of frame
 {
     m_BulletsRendered = m_Bullets;
     // Msg("!![%s] size of m_BulletsRendered: [%u], m_Bullets: [%u], m_events: [%u]", __FUNCTION__, m_BulletsRendered.size(), m_Bullets.size(), m_Events.size());
     if (g_mt_config.test(mtBullets))
+    {
+        PrepareBulletTargets(m_Bullets);
         Device.add_to_seq_parallel(fastdelegate::MakeDelegate(this, &CBulletManager::UpdateWorkload));
+    }
     else
         CBulletManager::UpdateWorkload();
 }

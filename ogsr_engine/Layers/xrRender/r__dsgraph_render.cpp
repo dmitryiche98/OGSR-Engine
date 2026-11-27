@@ -480,7 +480,7 @@ void R_dsgraph_structure::build_subspace(IRender_Sector::sector_id_t& sector_id,
         {
             if (phase == CRender::PHASE_SMAP)
             {
-                g_hud->Render_SMAP(context_id);
+                g_hud->Render_SMAP(context_id, render_position);
             }
         }
     }

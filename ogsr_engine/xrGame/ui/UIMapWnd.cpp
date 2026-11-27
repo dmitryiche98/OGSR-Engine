@@ -258,6 +258,7 @@ void CUIMapWnd::Show(bool status)
         if (m_flags.test(lmFirst))
         {
             inherited::Update(); // only maps, not action planner
+            m_bInstantMove = true; // "Загублений в Зоні": перше відкриття - одразу на гравці, без повільного польоту
             OnToolActorClicked(NULL, NULL);
             m_flags.set(lmFirst, FALSE);
         }
@@ -344,7 +345,9 @@ void CUIMapWnd::SetTargetMap(CUICustomMap* m, const Fvector2& pos, bool bZoomIn)
         if (bZoomIn && fsimilar(GlobalMap()->GetCurrentZoom(), GlobalMap()->GetMinZoom(), EPS_L))
             SetZoom(GlobalMap()->GetMaxZoom());
 
-        m_tgtCenter = m->ConvertRealToLocalNoTransform(pos);
+        // "Загублений в Зоні": та сама формула, якою малюються мітки (з поправкою на широкий екран, kx);
+        // NoTransform без неї зсував центр по X на pos.x*(1-kx)*zoom - клік по завданню ставив мапу лівіше точки
+        m_tgtCenter = m->ConvertRealToLocal(pos, true);
         m_tgtCenter.add(m->GetWndPos()).div(GlobalMap()->GetCurrentZoom());
     }
     ResetActionPlanner();

@@ -95,6 +95,8 @@ void CMapLocation::LoadSpot(LPCSTR type, bool bReload)
     if (s)
         m_flags.set(eHideInOffline, TRUE);
 
+    m_draw_priority = g_uiSpotXml->ReadAttribInt(path_base, 0, "priority", 0);
+
     m_ttl = g_uiSpotXml->ReadAttribInt(path_base, 0, "ttl", 0);
     if (m_ttl > 0)
     {

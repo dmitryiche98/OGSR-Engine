@@ -40,7 +40,7 @@ public:
 
     virtual void Load() { }
 
-    virtual void Render_SMAP(u32 context_id) {}
+    virtual void Render_SMAP(u32 context_id, const Fvector& light_pos) {} // light_pos - джерело, для якого рендериться тіньова карта
     virtual void Render_MAIN(u32 context_id) {}
 
     virtual void OnFrame() { }
