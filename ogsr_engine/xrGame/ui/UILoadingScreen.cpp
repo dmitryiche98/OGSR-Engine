@@ -68,7 +68,7 @@ void UILoadingScreen::Update(const int stagesCompleted, const int stagesTotal)
     if (loadingProgress->GetProgressPos() < progress)
         loadingProgress->SetProgressPos(progress);
 
-    if (loadingProgressPercent && !finalTitle)
+    if (loadingProgressPercent)
     {
         char buf[5];
         xr_sprintf(buf, "%.0f%%", loadingProgress->GetProgressPos());
@@ -146,15 +146,19 @@ void UILoadingScreen::SetStageTitle(const char* title)
 {
     std::scoped_lock<decltype(loadingLock)> lock(loadingLock);
 
-    if (loadingStage)
-        loadingStage->SetText(title);
-    // "Загублений в Зоні": рядка стадії немає (на його місці порада) - заголовок кінця завантаження
-    // ("Натисніть будь-яку клавішу...") показуємо замість відсотків
-    else if (loadingProgressPercent && loadingProgress->GetProgressPos() >= loadingProgress->GetRange_max() - EPS_L)
+    if (!loadingStage)
+        return;
+
+    // "Загублений в Зоні": поки йде завантаження, замість стадій ("Клієнт: синхронізація"...) видно пораду.
+    // Рядок стадії з'являється лише з фінальним написом ("Натисніть будь-яку кнопку...") - і тоді ховає пораду.
+    if (loadingTip)
     {
-        loadingProgressPercent->SetText(title);
-        finalTitle = true;
+        if (xr_strcmp(title, CStringTable().translate("st_press_any_key").c_str()))
+            return;
+        loadingTip->Show(false);
+        loadingStage->Show(true);
     }
+    loadingStage->SetText(title);
 }
 
 void UILoadingScreen::SetStageTip()
@@ -204,7 +208,11 @@ void UILoadingScreen::Show(bool status)
 {
     CUIWindow::Show(status);
     tipChosen = false;
-    finalTitle = false;
+    if (status && loadingTip && loadingStage)
+    {
+        loadingStage->Show(false);
+        loadingTip->Show(true);
+    }
     if (status)
         SetStageTip(); // порада - одразу, а не лише після завантаження симуляції
 }
