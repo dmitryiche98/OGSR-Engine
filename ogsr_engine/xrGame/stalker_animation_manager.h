@@ -155,6 +155,10 @@ public:
     IC void pop_script_animation();
     IC const SCRIPT_ANIMATIONS& script_animations() const;
 
+private:
+    MotionID m_dbg_last[4]; // "Загублений в Зоні": журнал анімацій (ai_dbg_anim_dist)
+    void dbg_log_animations();
+
 public:
     IC CStalkerAnimationPair& global();
     IC CStalkerAnimationPair& head();

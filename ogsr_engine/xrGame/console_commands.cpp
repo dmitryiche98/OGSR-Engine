@@ -1504,6 +1504,10 @@ void CCC_RegisterCommands()
     CMD4(CCC_Float, "hud_fov", &psHUD_FOV_def, 0.1f, 1.0f);
 
     CMD4(CCC_Float, "fov", &g_fov, 5.0f, 140.0f);
+    {
+        extern float g_ai_dbg_anim_dist; // "Загублений в Зоні": журнал анімацій НПС, м (0 - вимкнено)
+        CMD4(CCC_Float, "ai_dbg_anim_dist", &g_ai_dbg_anim_dist, 0.f, 200.f);
+    }
 
     // Demo
     CMD1(CCC_DemoPlay, "demo_play");

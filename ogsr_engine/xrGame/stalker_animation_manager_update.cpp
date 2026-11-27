@@ -187,12 +187,36 @@ void CStalkerAnimationManager::update_impl()
     torso().synchronize(m_skeleton_animated, m_legs);
 }
 
+// "Загублений в Зоні": журнал зміни анімацій НПС ближче ai_dbg_anim_dist м від камери (0 - вимкнено).
+// Рядок: [npc_anim] час ім'я частина: стара -> нова. Для пошуку смикань (різкі переходи між анімаціями).
+float g_ai_dbg_anim_dist = 0.f;
+
+void CStalkerAnimationManager::dbg_log_animations()
+{
+    if (g_ai_dbg_anim_dist <= 0.f || !m_skeleton_animated)
+        return;
+    if (Device.vCameraPosition.distance_to_sqr(object().Position()) > _sqr(g_ai_dbg_anim_dist))
+        return;
+    static const char* part_names[4] = {"script", "global", "torso", "legs"};
+    const MotionID cur[4] = {script().animation(), global().animation(), torso().animation(), legs().animation()};
+    for (int i = 0; i < 4; ++i)
+    {
+        if (cur[i] == m_dbg_last[i])
+            continue;
+        LPCSTR from = m_dbg_last[i].valid() ? m_skeleton_animated->LL_MotionDefName_dbg(m_dbg_last[i]).first : "-";
+        LPCSTR to = cur[i].valid() ? m_skeleton_animated->LL_MotionDefName_dbg(cur[i]).first : "-";
+        Msg("[npc_anim] %u %s %s: %s -> %s", Device.dwTimeGlobal, object().cName().c_str(), part_names[i], from, to);
+        m_dbg_last[i] = cur[i];
+    }
+}
+
 void CStalkerAnimationManager::update()
 {
     START_PROFILE("stalker/client_update/animations")
     //try
     //{
         update_impl();
+        dbg_log_animations();
     /*}
     catch (...)
     {
